@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스마트 PDF 병합 도구</title>
+    <!-- Tailwind CSS (스타일링용) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- pdf-lib (PDF 병합, 분할, 생성 라이브러리) -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <!-- pdf.js (PDF 썸네일 렌더링 및 페이지 분석용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        /* 드래그 앤 드롭 하이라이트 효과 */
+        .drag-over {
+            border-color: #4f46e5 !important;
+            background-color: #e0e7ff !important;
+        }
+        /* 리스트 아이템 애니메이션 효과 */
+        .list-item-transition {
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+    <!-- 헤더 영역 -->
+    <header class="bg-white border-b border-slate-200 py-5 px-6 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 text-white p-2 rounded-lg shadow-md">
+                    <!-- PDF 아이콘 (SVG) -->
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">스마트 PDF 병합 도구</h1>
+                    <p class="text-xs text-slate-500">여러 개의 PDF 파일을 원하는 순서대로 안전하게 하나로 합치세요.</p>
+                </div>
+            </div>
+            <div class="text-xs text-slate-400 bg-slate-100 py-1.5 px-3 rounded-md border border-slate-200">
+                🔒 오프라인 전용 (개인정보 보호)
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 콘텐츠 영역 -->
+    <main class="flex-grow max-w-5xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-start">
+        
+        <!-- 알림 메시지 (Toast) -->
+        <div id="toast-container" class="fixed top-24 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full"></div>
+
+        <!-- 1. 파일 업로드 구역 -->
+        <section class="w-full mb-6">
+            <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-white rounded-2xl p-8 text-center cursor-pointer transition-all duration-200 shadow-sm flex flex-col items-center justify-center">
+                <input type="file" id="file-input" accept="application/pdf" multiple class="hidden">
+                <div class="bg-indigo-50 text-indigo-600 p-4 rounded-full mb-4">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                </div>
+                <h3 class="text-base font-bold text-slate-800 mb-1">병합할 PDF 파일들을 여기에 끌어다 놓으세요</h3>
+                <p class="text-xs text-slate-500 mb-4">여러 개를 한 번에 선택하거나, 차례대로 추가할 수 있습니다.</p>
+                <button onclick="document.getElementById('file-input').click()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm py-2 px-5 rounded-xl shadow-sm transition-all">
+                    파일 선택 및 추가
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. 로딩 마스크 (PDF 분석 중) -->
+        <section id="loading-mask" class="hidden w-full text-center py-6">
+            <div class="bg-white p-6 rounded-2xl shadow border border-slate-100 flex flex-col items-center max-w-md mx-auto">
+                <div class="animate-spin rounded-full h-10 w-10 border-4 border-indigo-600 border-t-transparent mb-3"></div>
+                <h4 class="text-sm font-bold text-slate-800 mb-1">PDF 파일 분석 중...</h4>
+                <p class="text-xs text-slate-500">페이지 구조와 미리보기를 생성하고 있습니다.</p>
+            </div>
+        </section>
+
+        <!-- 3. 작업 영역 (파일이 하나 이상 업로드되었을 때 활성화) -->
+        <section id="work-area" class="hidden flex flex-col gap-6">
+            
+            <!-- 파일 정렬 목록 헤더 및 제어 -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 pb-4 mb-4 gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">병합 파일 순서 설정</h2>
+                        <p class="text-xs text-slate-500">위/아래 이동 버튼을 사용하여 결합될 최종 순서를 결정하세요. 맨 위가 1페이지가 됩니다.</p>
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <button id="btn-clear-all" class="flex-1 sm:flex-none border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-semibold py-2 px-3 rounded-lg transition-all">
+                            전체 삭제
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 업로드된 PDF 리스트 목록 -->
+                <div id="file-list-container" class="space-y-3 mb-6">
+                    <!-- 자바스크립트로 동적 파일 행 추가 -->
+                </div>
+
+                <!-- 통계 및 다운로드 버튼 라인 -->
+                <div class="flex flex-col sm:flex-row justify-between items-center bg-slate-50 rounded-xl p-4 border border-slate-100 gap-4">
+                    <div class="text-xs text-slate-600 flex flex-wrap gap-4">
+                        <div>선택된 총 파일 수: <span id="total-files-count" class="font-bold text-slate-900">0개</span></div>
+                        <div>합산된 예상 페이지: <span id="total-pages-count" class="font-bold text-indigo-600">0장</span></div>
+                    </div>
+                    
+                    <div class="flex gap-3 w-full sm:w-auto">
+                        <button id="btn-merge" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-6 rounded-xl shadow-md transition-all flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-2m-4-1v8m0 0l3-3m-3 3L9 8m-5 5h2.586a1 1 0 01.707.293l2.414 2.414a1 1 0 00.707.293h3.172a1 1 0 00.707-.293l2.414-2.414a1 1 0 01.707-.293H20"></path>
+                            </svg>
+                            하나의 PDF로 병합 후 저장
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 푸터 영역 -->
+    <footer class="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-400 mt-auto">
+        <p class="mb-1">© 2026 로컬 안전 브라우저 전용 PDF 도구. All rights reserved.</p>
+        <p>어떠한 문서 데이터도 서버로 원격 업로드되지 않는 완전 자급자족 오프라인 구조입니다.</p>
+    </footer>
+
+    <!-- 자바스크립트 비즈니스 로직 -->
+    <script>
+        // PDF.js 워커 경로 설정
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // 업로드된 파일 리스트 상태 구조
+        // { id: Unique String, name: String, size: Number, arrayBuffer: ArrayBuffer, pdfLibDoc: Object, pageCount: Number, thumbnail: String }
+        let uploadedFiles = [];
+
+        // DOM 요소 캐싱
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const loadingMask = document.getElementById('loading-mask');
+        const workArea = document.getElementById('work-area');
+        const fileListContainer = document.getElementById('file-list-container');
+        const totalFilesCount = document.getElementById('total-files-count');
+        const totalPagesCount = document.getElementById('total-pages-count');
+        const btnClearAll = document.getElementById('btn-clear-all');
+        const btnMerge = document.getElementById('btn-merge');
+
+        // 알림 시스템 (Toast)
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let bgClass = 'bg-slate-900';
+            if (type === 'error') bgClass = 'bg-rose-600';
+            if (type === 'warning') bgClass = 'bg-amber-500';
+
+            toast.className = `${bgClass} text-white px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-3 text-sm transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `
+                <span>${message}</span>
+                <button class="text-white hover:text-slate-200 font-bold ml-2">×</button>
+            `;
+
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            toast.querySelector('button').addEventListener('click', () => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            });
+
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.classList.add('opacity-0');
+                    setTimeout(() => toast.remove(), 300);
+                }
+            }, 4000);
+        }
+
+        // 바이트 단위 포맷팅
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        /* ---------------- Drag and Drop Event ---------------- */
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('drag-over');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('drag-over');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) {
+                handleMultiplePdfs(files);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleMultiplePdfs(e.target.files);
+            }
+        });
+
+        /* ---------------- 다중 PDF 파일 등록 및 분석 ---------------- */
+        async function handleMultiplePdfs(files) {
+            loadingMask.classList.remove('hidden');
+            let successCount = 0;
+
+            for (let file of files) {
+                if (file.type !== 'application/pdf') {
+                    showToast(`'${file.name}' 파일은 PDF 형식이 아닙니다. 제외합니다.`, 'warning');
+                    continue;
+                }
+
+                try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    
+                    // 1. pdf-lib를 통한 도큐먼트 로드 및 검증
+                    const pdfLibDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                    const pageCount = pdfLibDoc.getPageCount();
+
+                    // 2. pdf.js를 통한 첫 페이지 미리보기 썸네일 데이터 생성
+                    const pdfJsDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    const firstPage = await pdfJsDoc.getPage(1);
+                    
+                    // 보이지 않는 가상의 오프스크린 캔버스에 첫 페이지 드로잉
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    const viewport = firstPage.getViewport({ scale: 0.3 }); // 작게 축소 렌더링
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+
+                    await firstPage.render({ canvasContext: ctx, viewport: viewport }).promise;
+                    const thumbnailDataUrl = canvas.toDataURL('image/png');
+
+                    // 상태 배열에 유니크 키와 함께 저장
+                    uploadedFiles.push({
+                        id: crypto.randomUUID(),
+                        name: file.name,
+                        size: file.size,
+                        arrayBuffer: arrayBuffer,
+                        pageCount: pageCount,
+                        thumbnail: thumbnailDataUrl
+                    });
+
+                    successCount++;
+                } catch (err) {
+                    console.error(err);
+                    showToast(`'${file.name}' 파일을 읽는 도중 오류가 발생했습니다. (암호화 가능성)`, 'error');
+                }
+            }
+
+            loadingMask.classList.add('hidden');
+            fileInput.value = ''; // 입력창 초기화 (동일 파일 재등록 가능성 대비)
+
+            if (successCount > 0) {
+                showToast(`${successCount}개의 PDF 파일을 추가로 안전하게 가져왔습니다.`, 'success');
+                renderFileList();
+            }
+        }
+
+        /* ---------------- 목록 화면 렌더링 ---------------- */
+        function renderFileList() {
+            if (uploadedFiles.length === 0) {
+                workArea.classList.add('hidden');
+                return;
+            }
+
+            workArea.classList.remove('hidden');
+            fileListContainer.innerHTML = ''; // 초기화
+
+            uploadedFiles.forEach((item, index) => {
+                const itemRow = document.createElement('div');
+                itemRow.className = 'list-item-transition flex flex-col md:flex-row items-center justify-between border border-slate-200 bg-white p-4 rounded-xl shadow-sm gap-4 hover:border-slate-300';
+                
+                // 순서 번호 뱃지
+                const orderBadge = `<span class="bg-indigo-100 text-indigo-700 font-bold px-2.5 py-1 rounded-lg text-xs mr-2">#${index + 1}</span>`;
+
+                itemRow.innerHTML = `
+                    <div class="flex items-center gap-4 w-full md:w-auto">
+                        <!-- 썸네일 영역 -->
+                        <img src="${item.thumbnail}" alt="미리보기" class="w-12 h-16 object-contain rounded border border-slate-100 shadow-sm bg-slate-50 flex-shrink-0" onerror="this.style.display='none'">
+                        
+                        <!-- 메타데이터 기술 -->
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center flex-wrap gap-1 mb-1">
+                                ${orderBadge}
+                                <span class="font-bold text-slate-800 text-sm truncate max-w-[250px] sm:max-w-[400px]" title="${item.name}">${item.name}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-400 flex gap-3">
+                                <span>크기: ${formatBytes(item.size)}</span>
+                                <span>|</span>
+                                <span>페이지 수: <strong class="text-slate-600">${item.pageCount}장</strong></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 작동 제어 인터페이스 (순서 바꾸기 및 제거) -->
+                    <div class="flex items-center gap-2 w-full md:w-auto justify-end border-t md:border-t-0 pt-3 md:pt-0 border-slate-100">
+                        <!-- 위로 이동 -->
+                        <button onclick="moveItem(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 disabled:opacity-30 disabled:hover:bg-transparent transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path>
+                            </svg>
+                        </button>
+                        <!-- 아래로 이동 -->
+                        <button onclick="moveItem(${index}, 1)" ${index === uploadedFiles.length - 1 ? 'disabled' : ''} class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 disabled:opacity-30 disabled:hover:bg-transparent transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <span class="text-slate-200 mx-1">|</span>
+                        <!-- 개별 삭제 -->
+                        <button onclick="removeItem('${item.id}')" class="p-1.5 rounded-lg border border-rose-100 text-rose-500 hover:bg-rose-50 transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </button>
+                    </div>
+                `;
+
+                fileListContainer.appendChild(itemRow);
+            });
+
+            // 전체 합산 정보 갱신
+            updateSummaryMetrics();
+        }
+
+        // 특정 항목 순서 조정 함수 (direction: -1은 위로, 1은 아래로)
+        function moveItem(index, direction) {
+            const targetIndex = index + direction;
+            if (targetIndex < 0 || targetIndex >= uploadedFiles.length) return;
+
+            // 순서 스왑(Swap)
+            const temp = uploadedFiles[index];
+            uploadedFiles[index] = uploadedFiles[targetIndex];
+            uploadedFiles[targetIndex] = temp;
+
+            renderFileList();
+        }
+
+        // 리스트에서 특정 고유 아이디를 가진 객체 제외
+        function removeItem(id) {
+            uploadedFiles = uploadedFiles.filter(item => item.id !== id);
+            renderFileList();
+            showToast('파일을 목록에서 성공적으로 제거했습니다.', 'warning');
+        }
+
+        // 전체 초기화
+        btnClearAll.addEventListener('click', () => {
+            uploadedFiles = [];
+            renderFileList();
+            showToast('모든 대기 파일이 정리되었습니다.', 'warning');
+        });
+
+        // 합산된 수치 통계 업데이트
+        function updateSummaryMetrics() {
+            totalFilesCount.textContent = `${uploadedFiles.length}개`;
+            
+            const totalPageSum = uploadedFiles.reduce((acc, curr) => acc + curr.pageCount, 0);
+            totalPagesCount.textContent = `${totalPageSum}장`;
+        }
+
+        /* ---------------- PDF 병합(Merge) 및 다운로드 ---------------- */
+        btnMerge.addEventListener('click', async () => {
+            if (uploadedFiles.length < 2) {
+                showToast('최소 2개 이상의 PDF 파일이 업로드되어야 병합할 수 있습니다.', 'warning');
+                return;
+            }
+
+            btnMerge.disabled = true;
+            const originalBtnContent = btnMerge.innerHTML;
+            btnMerge.innerHTML = `
+                <div class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                로컬 메모리에서 신속하게 병합 중...
+            `;
+
+            try {
+                // 1. 새 빈 도큐먼트 생성
+                const mergedPdfDoc = await PDFLib.PDFDocument.create();
+
+                // 2. 등록된 순서대로 페이지 복제 및 병합
+                for (let item of uploadedFiles) {
+                    const currentDoc = await PDFLib.PDFDocument.load(item.arrayBuffer);
+                    const pagesIndices = currentDoc.getPageIndices(); // 0-based 인덱스 배열 획득
+                    
+                    const copiedPages = await mergedPdfDoc.copyPages(currentDoc, pagesIndices);
+                    copiedPages.forEach(page => mergedPdfDoc.addPage(page));
+                }
+
+                // 3. 도큐먼트 직렬화 및 컴파일
+                const mergedPdfBytes = await mergedPdfDoc.save();
+
+                // 4. Blob 다운로드 액션 트리거
+                const mergedBlob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
+                const dateString = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+                
+                triggerDownload(mergedBlob, `merged_document_${dateString}.pdf`);
+                showToast('모든 PDF 파일이 무사히 하나로 정렬되어 병합되었습니다!', 'success');
+            } catch (error) {
+                console.error(error);
+                showToast('PDF 합병 도중 예기치 못한 에러가 발생했습니다.', 'error');
+            } finally {
+                btnMerge.disabled = false;
+                btnMerge.innerHTML = originalBtnContent;
+            }
+        });
+
+        // Blob 기반 브라우저 리다이렉션 다운로드 생성기
+        function triggerDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+
+            setTimeout(() => {
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }, 100);
+        }
+    </script>
+</body>
+</html>

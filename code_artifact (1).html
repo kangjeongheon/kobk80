@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="ko" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>지역 격차 및 초저출산 분석 대시보드</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- html2canvas for card exporting -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        },
+                        danger: {
+                            500: '#ef4444',
+                            600: '#dc2626',
+                        },
+                        warning: {
+                            500: '#f59e0b',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Pretendard', 'Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+        body {
+            font-family: Pretendard, sans-serif;
+            background-color: #0f172a; /* Slate 900 기본 지정 (다크테마 우선) */
+            color: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col custom-scrollbar" id="dashboardBody">
+
+    <!-- Top Navigation Header -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="bg-brand-600 p-2 rounded-lg text-white">
+                    <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+                </div>
+                <div class="hidden sm:block">
+                    <h1 class="text-sm md:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                        지역 격차와 초저출산 원인 분석 대시보드
+                        <span class="text-[10px] md:text-xs bg-danger-600/20 text-danger-500 border border-danger-500/30 px-2 py-0.5 rounded-full font-normal">국가 소멸 위기 대응</span>
+                    </h1>
+                    <p class="text-[10px] md:text-xs text-slate-400">국내외 사례와 데이터 기반 공간적·구조적 불균형 정책 기획서</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 md:space-x-4">
+                <!-- 전체 대시보드 원클릭 캡처 및 저장 버튼 -->
+                <button onclick="downloadCardImage('dashboardBody', '전체_대시보드_분석_보고서.png', true)" class="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-gradient-to-r from-brand-600 to-emerald-600 hover:from-brand-500 hover:to-emerald-500 rounded-lg shadow-lg border border-brand-500/30 transition transform hover:scale-[1.02]">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    전체 화면 이미지 저장
+                </button>
+                <span class="text-xs text-slate-400 hidden lg:inline-flex items-center gap-1.5 bg-slate-800 px-3 py-1.5 rounded-md border border-slate-700">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    통계청 · 한국은행 데이터 기반
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        
+        <!-- Hero Summary Banner -->
+        <div id="heroBannerCard" class="bg-gradient-to-r from-slate-900 via-brand-950 to-slate-900 rounded-2xl p-6 md:p-8 border border-slate-800 shadow-2xl relative overflow-hidden group">
+            <div class="absolute -right-24 -bottom-24 w-72 h-72 bg-brand-500/10 rounded-full blur-3xl"></div>
+            <div class="absolute -left-24 -top-24 w-72 h-72 bg-danger-500/10 rounded-full blur-3xl"></div>
+            
+            <button onclick="downloadCardImage('heroBannerCard', '00_요약_배너.png')" class="absolute top-4 right-4 z-10 flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-400 bg-slate-800/80 hover:bg-slate-700 hover:text-white rounded border border-slate-700 transition opacity-0 group-hover:opacity-100 focus:opacity-100">
+                <i data-lucide="download" class="w-3 h-3"></i> 이 영역 저장
+            </button>
+
+            <div class="relative z-10 space-y-4">
+                <div class="inline-flex items-center gap-1.5 bg-brand-500/20 text-brand-400 text-xs font-semibold px-2.5 py-1 rounded-md border border-brand-500/30 uppercase tracking-wider">
+                    Executive Summary
+                </div>
+                <h2 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight leading-tight">
+                    "단순한 현금 살포에서 탈피하여, <br class="hidden sm:inline">
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-400 to-emerald-400">공간의 분산</span>과 
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-amber-400">시간의 불균형 해소</span>로 전환해야 합니다."
+                </h2>
+                <p class="text-slate-300 text-sm max-w-3xl leading-relaxed">
+                    2024년과 2025년 잠정 합계출산율은 지연된 혼인 수요로 인해 일시적 반등(0.75명~0.80명)을 기록했으나, 
+                    <strong class="text-white">수도권 쏠림 체제(대기업 77% 집중)</strong>에 따른 극심한 경쟁과 정주 인프라 결여는 청년들의 재생산 선택을 가로막고 있습니다. 
+                    본 대시보드는 이러한 데이터 기반 원인을 파헤치고 실효적 3대 해법을 가시화합니다.
+                </p>
+            </div>
+        </div>
+
+        <!-- KPI Scorecard Row -->
+        <div id="kpiScorecardRow" class="relative group/row">
+            <div class="absolute -top-4 right-4 z-10 opacity-0 group-hover/row:opacity-100 transition">
+                <button onclick="downloadCardImage('kpiScorecardRow', '01_핵심_KPI_지표.png')" class="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 bg-emerald-950/80 hover:bg-emerald-900 rounded border border-emerald-800 transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> KPI 영역 저장
+                </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+                <!-- Card 1 -->
+                <div class="bg-slate-900 p-5 rounded-xl border border-slate-800 shadow-md flex items-center justify-between hover:border-slate-700 transition">
+                    <div class="space-y-1">
+                        <p class="text-xs font-medium text-slate-400">합계출산율 ('25 잠정)</p>
+                        <div class="flex items-baseline gap-2">
+                            <span class="text-3xl font-bold text-white">0.80명</span>
+                            <span class="text-xs text-emerald-400 flex items-center font-medium">
+                                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i> +0.08
+                            </span>
+                        </div>
+                        <p class="text-[10px] text-slate-500">2023년 최저(0.72명) 대비 일시적 반등</p>
+                    </div>
+                    <div class="p-3 bg-brand-500/10 text-brand-400 rounded-lg">
+                        <i data-lucide="baby" class="w-6 h-6"></i>
+                    </div>
+                </div>
+                <!-- Card 2 -->
+                <div class="bg-slate-900 p-5 rounded-xl border border-slate-800 shadow-md flex items-center justify-between hover:border-slate-700 transition">
+                    <div class="space-y-1">
+                        <p class="text-xs font-medium text-slate-400">500대 기업 본사 수도권 비율</p>
+                        <div class="flex items-baseline gap-2">
+                            <span class="text-3xl font-bold text-white">77.0%</span>
+                            <span class="text-xs text-danger-400 flex items-center font-medium">
+                                385개사 집중
+                            </span>
+                        </div>
+                        <p class="text-[10px] text-slate-500">양질의 고부가가치 일자리 미스매치</p>
+                    </div>
+                    <div class="p-3 bg-danger-500/10 text-danger-400 rounded-lg">
+                        <i data-lucide="building-2" class="w-6 h-6"></i>
+                    </div>
+                </div>
+                <!-- Card 3 -->
+                <div class="bg-slate-900 p-5 rounded-xl border border-slate-800 shadow-md flex items-center justify-between hover:border-slate-700 transition">
+                    <div class="space-y-1">
+                        <p class="text-xs font-medium text-slate-400">출산율 동서 극명 편차 ('24)</p>
+                        <div class="flex items-baseline gap-2">
+                            <span class="text-3xl font-bold text-white">0.58 vs 1.03</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500">최하위 서울 (0.58명) vs 최상위 전남 (1.03명)</p>
+                    </div>
+                    <div class="p-3 bg-warning-500/10 text-warning-500 rounded-lg">
+                        <i data-lucide="map-pin" class="w-6 h-6"></i>
+                    </div>
+                </div>
+                <!-- Card 4 -->
+                <div class="bg-slate-900 p-5 rounded-xl border border-slate-800 shadow-md flex items-center justify-between hover:border-slate-700 transition">
+                    <div class="space-y-1">
+                        <p class="text-xs font-medium text-slate-400">해남군 출생 후 이탈 아동 비율</p>
+                        <div class="flex items-baseline gap-2">
+                            <span class="text-3xl font-bold text-white">46.5% 유출</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500">0세 797명 → 6세 426명 (6년 후 반토막)</p>
+                    </div>
+                    <div class="p-3 bg-red-500/10 text-red-400 rounded-lg">
+                        <i data-lucide="user-minus" class="w-6 h-6"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 1: Charts & Data Insights -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left: 5 Years Trend Line Chart -->
+            <div id="trendChartCard" class="lg:col-span-7 bg-slate-900 p-6 rounded-xl border border-slate-800 shadow-lg flex flex-col justify-between relative group/card">
+                <div>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                        <div class="space-y-1">
+                            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                                <i data-lucide="trending-down" class="w-5 h-5 text-brand-400"></i>
+                                최근 5개년 합계출산율 추이 및 일시적 반등 분석
+                            </h3>
+                            <p class="text-xs text-slate-400">일시적 기저효과와 구조적 초저출산 한계 극복 필요</p>
+                        </div>
+                        <div class="flex items-center gap-2 self-start sm:self-center">
+                            <button onclick="downloadChartImage('birthRateTrendChart', '02_최근_5개년_합계출산율_추이.png')" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 hover:text-white rounded-lg border border-slate-700 transition">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                이미지 저장
+                            </button>
+                            <span class="text-xs font-semibold bg-brand-500/20 text-brand-400 px-2.5 py-1 rounded-md border border-brand-500/30 whitespace-nowrap">
+                                단위: 명
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="h-72 w-full relative">
+                        <canvas id="birthRateTrendChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="mt-4 p-3 bg-slate-800/50 rounded-lg border border-slate-700/50 text-xs text-slate-300">
+                    <strong class="text-brand-400 flex items-center gap-1 mb-1">
+                        <i data-lucide="info" class="w-4 h-4"></i> 전문가 진단:
+                    </strong>
+                    2024년(0.75) 및 2025년(0.80)의 소폭 상승은 코로나19 팬데믹으로 억눌렸던 결혼 건수의 일시적 집중(Pent-up demand)에 의한 일과성 반등입니다. 만혼·노산 경향 및 실질적 출산 여건은 여전히 극도로 위축되어 있습니다.
+                </div>
+            </div>
+
+            <!-- Right: Enterprise Spatial Disparity Donut Chart -->
+            <div id="corpChartCard" class="lg:col-span-5 bg-slate-900 p-6 rounded-xl border border-slate-800 shadow-lg flex flex-col justify-between relative group/card">
+                <div>
+                    <div class="flex items-center justify-between gap-4 mb-4">
+                        <div class="space-y-1">
+                            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                                <i data-lucide="pie-chart" class="w-5 h-5 text-danger-400"></i>
+                                매출액 500대 기업 본사 분포
+                            </h3>
+                            <p class="text-xs text-slate-400">수도권 쏠림과 공간적 일자리 불균형</p>
+                        </div>
+                        <button onclick="downloadChartImage('corporateDistributionChart', '03_500대_기업_본사_분포.png')" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 hover:text-white rounded-lg border border-slate-700 transition whitespace-nowrap">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            저장
+                        </button>
+                    </div>
+                    
+                    <div class="h-64 w-full relative flex items-center justify-center">
+                        <canvas id="corporateDistributionChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="space-y-2 mt-4">
+                    <div class="flex justify-between text-xs border-b border-slate-800 pb-1.5 text-slate-300">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-brand-500"></span> 수도권 (서울/경기/인천)</span>
+                        <strong class="text-white">77.0% (385개사)</strong>
+                    </div>
+                    <div class="flex justify-between text-xs border-b border-slate-800 pb-1.5 text-slate-300">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-yellow-500"></span> 대구 / 경북</span>
+                        <strong class="text-white">8.5% (43개사)</strong>
+                    </div>
+                    <div class="flex justify-between text-xs text-slate-300">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> 기타 비수도권 (충북/호남/강원 등)</span>
+                        <strong class="text-white">14.5% (72개사)</strong>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Section 2: Interactive Haenam Leakage Simulator -->
+        <div id="haenamSimulatorCard" class="bg-slate-900 rounded-xl border border-slate-800 p-6 md:p-8 shadow-lg space-y-6 relative">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-800 pb-4">
+                <div>
+                    <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                        <span class="bg-red-500/20 text-red-400 p-1 rounded text-xs md:text-sm">실패사례</span>
+                        현금성 지원의 한계: 해남군 아동 '인구 누수' 시뮬레이터
+                    </h3>
+                    <p class="text-xs text-slate-400">정주 인프라(보육·소아과의료)가 결여된 현금 살포 대책의 실제 결과</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="setHaenamYear(0)" id="btnYear0" class="px-3 py-1.5 text-xs font-semibold rounded bg-brand-600 text-white transition">출생 당시 (0세)</button>
+                    <button onclick="setHaenamYear(6)" id="btnYear6" class="px-3 py-1.5 text-xs font-semibold rounded bg-slate-800 text-slate-400 hover:bg-slate-700 transition">6년 경과 (6세)</button>
+                    <button onclick="downloadCardImage('haenamSimulatorCard', '04_해남군_인구_누수_시뮬레이션.png')" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-400 bg-emerald-950/40 hover:bg-emerald-900/60 rounded-lg border border-emerald-800/60 transition ml-2">
+                        <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                        시뮬레이터 캡처 저장
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <!-- Left: Animation/Graphic -->
+                <div class="lg:col-span-8 bg-slate-950 p-6 rounded-xl border border-slate-800 relative min-h-[300px] flex flex-col justify-between overflow-hidden">
+                    <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 opacity-50"></div>
+                    
+                    <!-- Infant Visual Representation Map -->
+                    <div class="relative z-10 flex flex-col justify-center items-center py-6">
+                        <h4 class="text-sm font-semibold text-slate-400 mb-6" id="simulatorTitle">출생 아동 (0세, 2013년) 분포 상태</h4>
+                        
+                        <div class="grid grid-cols-10 gap-3 max-w-md w-full justify-items-center" id="infantGrid">
+                            <!-- Dynamic SVG Baby icons injected here -->
+                        </div>
+
+                        <div class="mt-8 flex justify-between w-full max-w-md border-t border-slate-800 pt-4 text-xs text-slate-400">
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-brand-400 block"></span>지방에 계속 잔류</span>
+                            <span class="flex items-center gap-1.5"><span id="migratedLegendColor" class="w-3 h-3 rounded-full bg-slate-800 block transition"></span>도시/수도권 유출</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Analysis Text with Data Counters -->
+                <div class="lg:col-span-4 space-y-6">
+                    <div class="space-y-4">
+                        <div class="bg-slate-800/40 p-4 rounded-lg border border-slate-800">
+                            <span class="text-xs text-slate-400 block mb-1">실거주 아동수 변화</span>
+                            <div class="flex items-baseline gap-3">
+                                <span class="text-4xl font-extrabold text-white transition-all duration-500" id="currentAchildCount">797명</span>
+                                <span class="text-xs font-semibold text-emerald-400 transition-all duration-500" id="childCountDiff">잔류률 100%</span>
+                            </div>
+                        </div>
+
+                        <p class="text-sm text-slate-300 leading-relaxed" id="haenamExp">
+                            첫째 300만원 등 당시 파격적인 '출산장려금'에 힘입어 합계출산율은 대폭 뛰었으나, 아동 성장에 필수적인 의료, 유치원, 교육 인프라 부재로 인해 6년 동안 약 46.5%의 아동이 다른 대도시로 이주하는 치명적인 한계를 목격했습니다.
+                        </p>
+                    </div>
+
+                    <div class="space-y-3 bg-red-950/20 p-4 rounded-lg border border-red-500/20 text-xs text-red-200">
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5"></i>
+                            <div>
+                                <strong class="font-bold">지자체 간 제로섬(Zero-Sum) 게임의 실체</strong>
+                                <p class="mt-1 text-red-300/90 leading-relaxed">이러한 현금 수령 후 이탈은 인접한 인구 소멸 지역 간 주민등록 뺏기 출혈 경쟁으로 이어졌을 뿐, 대한민국 전체의 인구 재생산에는 아무런 도움을 주지 못했습니다.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 3: Global Case Study Benchmarking -->
+        <div id="globalStrategiesCard" class="space-y-4 relative group/global">
+            <div class="border-b border-slate-800 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i data-lucide="globe" class="w-5.5 h-5.5 text-emerald-400"></i>
+                        해외 국가별 저출산 극복 성공 전략
+                    </h3>
+                    <p class="text-xs text-slate-400">현금 지원에 매몰되지 않고 문화, 일가정양립, 균형발전을 다져온 선진국들의 구조적 접근방식</p>
+                </div>
+                <button onclick="downloadCardImage('globalStrategiesCard', '05_해외_극복_성공전략_카드.png')" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 hover:text-white rounded-lg border border-slate-700 transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    이 영역 저장
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- France Card -->
+                <div class="bg-slate-900 rounded-xl border border-slate-800 p-6 flex flex-col justify-between hover:border-slate-700 transition relative overflow-hidden group">
+                    <div class="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-full blur-xl group-hover:scale-150 transition"></div>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold bg-blue-500/20 text-blue-400 px-2.5 py-1 rounded">프랑스 (출산율 ~1.8명)</span>
+                            <span class="text-slate-500 text-xs">유형 포용 & 인프라</span>
+                        </div>
+                        <h4 class="text-lg font-bold text-white">보편적 가족 정책과 기회비용 최소화</h4>
+                        <ul class="space-y-2 text-xs text-slate-300 leading-relaxed">
+                            <li class="flex items-start gap-2">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5"></i>
+                                <span><strong>가족 형태의 포용성 (PACS):</strong> 비혼 출산이나 동거 관계에 동일한 세제 혜택 부여</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5"></i>
+                                <span><strong>공보육 및 무상 교육:</strong> 3세 이하 보육시설 확충으로 여성의 경력 단절(기회비용) 전폭 지원</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] text-slate-400">
+                        <strong>핵심 요체:</strong> 출산으로 여성이 겪는 커리어 가치의 손상(간접 비용)을 사회가 분산.
+                    </div>
+                </div>
+
+                <!-- Sweden Card -->
+                <div class="bg-slate-900 rounded-xl border border-slate-800 p-6 flex flex-col justify-between hover:border-slate-700 transition relative overflow-hidden group">
+                    <div class="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-full blur-xl group-hover:scale-150 transition"></div>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold bg-amber-500/20 text-amber-400 px-2.5 py-1 rounded">스웨덴 (출산율 1.43명)</span>
+                            <span class="text-slate-500 text-xs">성평등 & 일가정양립</span>
+                        </div>
+                        <h4 class="text-lg font-bold text-white">성평등적 육아 문화 구축 ('라떼파파')</h4>
+                        <ul class="space-y-2 text-xs text-slate-300 leading-relaxed">
+                            <li class="flex items-start gap-2">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5"></i>
+                                <span><strong>남성 육아휴직 할당제:</strong> 총 480일 중 90일은 아버지가 의무 사용 (미사용 시 소멸)</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5"></i>
+                                <span><strong>높은 소득 대체율 (80%):</strong> 육아기 가정 경제 타격 보전, 사회보험으로 해결</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] text-slate-400">
+                        <strong>핵심 요체:</strong> 남성의 공동 육아 강제화를 통해 '독박 육아' 문화를 구조적으로 혁파.
+                    </div>
+                </div>
+
+                <!-- Japan Card -->
+                <div class="bg-slate-900 rounded-xl border border-slate-800 p-6 flex flex-col justify-between hover:border-slate-700 transition relative overflow-hidden group">
+                    <div class="absolute top-0 right-0 w-24 h-24 bg-red-500/5 rounded-full blur-xl group-hover:scale-150 transition"></div>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold bg-red-500/20 text-red-400 px-2.5 py-1 rounded">일본 (출산율 1.15명)</span>
+                            <span class="text-slate-500 text-xs">지방창생 2.0</span>
+                        </div>
+                        <h4 class="text-lg font-bold text-white">도쿄 일극 집중 제어 및 관계인구</h4>
+                        <ul class="space-y-2 text-xs text-slate-300 leading-relaxed">
+                            <li class="flex items-start gap-2">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5"></i>
+                                <span><strong>전략적 거점 도시 육성:</strong> 교토 등 비수도권 거점 이전에 파격적인 세제 혜택 매칭</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5"></i>
+                                <span><strong>관계인구 1,000만 달성:</strong> 물리적 거주 주민 위주에서 지역 교류 인구 확대로 선회</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] text-slate-400">
+                        <strong>핵심 요체:</strong> 수도권으로의 젊은 층 영구 유입을 막기 위해 지방의 독자적 민간 경제 촉진.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Policy Proposals Simulation Panel -->
+        <div id="policySimulatorCard" class="bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl border border-slate-800 p-6 md:p-8 shadow-xl space-y-6 relative">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-6 h-6 text-brand-500"></i>
+                        대시보드 특별 기획: 실효적 저출산 극복 정책 효과 시뮬레이터
+                    </h3>
+                    <p class="text-xs text-slate-400">각 정책 수단들의 토글을 켜보고, 국가 지속성 지수 및 예상 합계출산율 시뮬레이션 지표를 변화시켜 보십시오.</p>
+                </div>
+                <button onclick="downloadCardImage('policySimulatorCard', '06_정책_시뮬레이션_예측지표.png')" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-400 bg-emerald-950/40 hover:bg-emerald-900/60 rounded-lg border border-emerald-800/60 transition whitespace-nowrap">
+                    <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                    패널 캡처 저장
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                
+                <!-- Left: Toggles -->
+                <div class="lg:col-span-7 space-y-4">
+                    
+                    <!-- Policy 1 -->
+                    <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col md:flex-row justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-brand-600/20 text-brand-400 text-[10px] font-bold px-2 py-0.5 rounded">제안 1</span>
+                                <h4 class="text-sm font-bold text-white">출산 인프라 기금 조성 및 현금성 사업 통폐합</h4>
+                            </div>
+                            <p class="text-xs text-slate-400">지자체 난립 장려금을 단일 부모급여로 통폐합하고 보육/소아의료 특별기금 마련</p>
+                        </div>
+                        <div class="flex items-center self-end md:self-center">
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="policy1" class="sr-only peer" onchange="simulatePolicy()">
+                                <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-400 after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-600 peer-checked:after:bg-white"></div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Policy 2 -->
+                    <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col md:flex-row justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-brand-600/20 text-brand-400 text-[10px] font-bold px-2 py-0.5 rounded">제안 2</span>
+                                <h4 class="text-sm font-bold text-white">초광역 5대 메가시티 및 민간 대기업 비수도권 이전 혜택</h4>
+                            </div>
+                            <p class="text-xs text-slate-400">잘게 쪼개는 분산 대신 선택과 집중을 적용, 10년간 법인세 50% 감면과 연계한 본사 이전</p>
+                        </div>
+                        <div class="flex items-center self-end md:self-center">
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="policy2" class="sr-only peer" onchange="simulatePolicy()">
+                                <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-400 after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-600 peer-checked:after:bg-white"></div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Policy 3 -->
+                    <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col md:flex-row justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-brand-600/20 text-brand-400 text-[10px] font-bold px-2 py-0.5 rounded">제안 3</span>
+                                <h4 class="text-sm font-bold text-white">스웨덴식 '라떼파파' 육아휴직 할당제 및 시간단축 단호 도입</h4>
+                            </div>
+                            <p class="text-xs text-slate-400">남성 3개월 육아휴직 미사용 시 자동 소멸, 육아기 단축 근로 시간 및 기업 보전 예산 지원</p>
+                        </div>
+                        <div class="flex items-center self-end md:self-center">
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="policy3" class="sr-only peer" onchange="simulatePolicy()">
+                                <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-400 after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-600 peer-checked:after:bg-white"></div>
+                            </label>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Right: Gauge & Simulation Outcome Metrics -->
+                <div class="lg:col-span-5 bg-slate-950 p-6 rounded-xl border border-slate-800 space-y-6">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-widest text-center border-b border-slate-800 pb-3">
+                        실시간 정책 적용 예측 지표 (Projections)
+                    </h4>
+                    
+                    <div class="flex justify-around items-center py-4">
+                        <!-- Projection Gauge 1: Birth Rate -->
+                        <div class="text-center space-y-2">
+                            <span class="text-xs text-slate-400 block font-medium">예상 합계출산율</span>
+                            <div class="relative inline-flex items-center justify-center">
+                                <!-- SVG Circular progress base -->
+                                <svg class="w-32 h-32 transform -rotate-90">
+                                    <circle cx="64" cy="64" r="54" stroke-width="8" stroke="#1e293b" fill="transparent" />
+                                    <circle id="birthProgressCircle" cx="64" cy="64" r="54" stroke-width="8" stroke="#3b82f6" fill="transparent" stroke-dasharray="339.292" stroke-dashoffset="203.57" class="transition-all duration-750 ease-out" />
+                                </svg>
+                                <span class="absolute text-xl font-black text-white" id="simulatedBirthRate">0.80명</span>
+                            </div>
+                            <span class="text-[10px] text-brand-400 block font-semibold" id="simBirthComment">기존 현상 유지 상태</span>
+                        </div>
+
+                        <!-- Projection Gauge 2: Local Balance -->
+                        <div class="text-center space-y-2">
+                            <span class="text-xs text-slate-400 block font-medium">지방 소멸 완화도</span>
+                            <div class="relative inline-flex items-center justify-center">
+                                <svg class="w-32 h-32 transform -rotate-90">
+                                    <circle cx="64" cy="64" r="54" stroke-width="8" stroke="#1e293b" fill="transparent" />
+                                    <circle id="balanceProgressCircle" cx="64" cy="64" r="54" stroke-width="8" stroke="#10b981" fill="transparent" stroke-dasharray="339.292" stroke-dashoffset="271.43" class="transition-all duration-750 ease-out" />
+                                </svg>
+                                <span class="absolute text-xl font-black text-white" id="simulatedBalance">20%</span>
+                            </div>
+                            <span class="text-[10px] text-emerald-400 block font-semibold" id="simBalanceComment">인구 유출 가속 중</span>
+                        </div>
+                    </div>
+
+                    <!-- Impact Summary Text -->
+                    <div class="bg-slate-900 p-4 rounded-lg border border-slate-800 text-xs text-slate-300 leading-relaxed">
+                        <strong class="text-white block mb-1">인구 기획관 시뮬레이션 진단:</strong>
+                        <p id="policyOutcomeDiagnosis">정책 적용이 미비합니다. 세부 카드의 전원 스위치를 활성화하여 장단기 복합 정책 기구를 완성해 보십시오. 보편적 돌봄 인프라와 양질의 일자리가 유기적으로 연결되면, 청년들이 마음 놓고 지방 메가시티에 정주하는 생태계가 형성됩니다.</p>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Notification Toast for Capture Actions -->
+    <div id="toastMessage" class="fixed bottom-5 right-5 z-50 bg-emerald-600 text-white font-semibold text-sm px-4 py-3 rounded-xl shadow-2xl border border-emerald-500/30 flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300">
+        <i data-lucide="check-circle" class="w-5 h-5"></i>
+        <span id="toastText">이미지가 성공적으로 저장되었습니다!</span>
+    </div>
+
+    <!-- Footer with Authorship & Summary -->
+    <footer class="bg-slate-950 border-t border-slate-900 text-slate-500 py-8 text-xs text-center mt-auto">
+        <div class="max-w-7xl mx-auto px-4 space-y-3">
+            <p>본 대시보드는 "지역 간 격차와 수도권 집중화에 따른 초저출산 원인 분석 및 실효적 정책 방향 연구: 국내외 사례와 데이터 기반 접근" 보고서 전문에 입각하여 개발되었습니다.</p>
+            <div class="flex justify-center gap-6 text-slate-600">
+                <span>데이터 및 지표 출처: 한국은행 · 통계청 · 감사원 · OECD</span>
+                <span>|</span>
+                <span>정책기획담당관 지식베이스 시스템</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- App JavaScript Logic -->
+    <script>
+        // Init Lucide Icons
+        lucide.createIcons();
+
+        // Toast Message trigger
+        function showToast(message) {
+            const toast = document.getElementById('toastMessage');
+            const text = document.getElementById('toastText');
+            text.innerText = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // --- Chart Image Exporter (Direct Canvas Export with Dark Theme background) ---
+        function downloadChartImage(canvasId, filename) {
+            try {
+                const canvas = document.getElementById(canvasId);
+                // Create temporary helper to apply solid background on exported PNG
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = canvas.width;
+                tempCanvas.height = canvas.height;
+                const tempCtx = tempCanvas.getContext('2d');
+                
+                // Draw background color matched to dark theme (#0f172a or #1e293b)
+                tempCtx.fillStyle = '#0f172a'; 
+                tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+                
+                // Draw chart on top of background
+                tempCtx.drawImage(canvas, 0, 0);
+
+                const imageURL = tempCanvas.toDataURL("image/png");
+                const downloadLink = document.createElement('a');
+                downloadLink.download = filename;
+                downloadLink.href = imageURL;
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                document.body.removeChild(downloadLink);
+                showToast(`${filename} 저장을 완료했습니다.`);
+            } catch (err) {
+                console.error("차트 저장에 실패했습니다.", err);
+                showToast("차트 이미지를 내보내지 못했습니다.");
+            }
+        }
+
+        // --- Card / Panel Dom Capture Exporter (Using html2canvas with custom overrides) ---
+        function downloadCardImage(cardId, filename, isFullPage = false) {
+            const element = document.getElementById(cardId);
+            
+            // Add capturing dynamic visual feedback
+            element.classList.add('ring-4', 'ring-brand-500/50');
+            showToast(isFullPage ? "전체 보고서를 고해상도 이미지로 렌더링 중입니다. 잠시만 기다려주세요..." : "영역을 캡처하여 저장하는 중입니다...");
+
+            // Create canvas options for pristine quality
+            const options = {
+                backgroundColor: '#0f172a', // standard theme deep dark body color
+                scale: 2,                  // Ultra clear double pixel density
+                logging: false,
+                useCORS: true,
+                allowTaint: true,
+                ignoreElements: (el) => {
+                    // Hide interactivity elements like header navigation or download buttons inside capture
+                    return el.tagName === 'BUTTON' && !el.classList.contains('no-hide');
+                }
+            };
+
+            // Full-page specific setup to guarantee scrolling/height bounds
+            if (isFullPage) {
+                options.windowWidth = document.documentElement.offsetWidth;
+                options.windowHeight = document.documentElement.offsetHeight;
+                options.x = 0;
+                options.y = 0;
+                options.scrollX = 0;
+                options.scrollY = 0;
+            }
+
+            // Delayed rendering execution to allow visual state adjustments
+            setTimeout(() => {
+                html2canvas(element, options).then(canvas => {
+                    element.classList.remove('ring-4', 'ring-brand-500/50');
+                    
+                    const imageURL = canvas.toDataURL("image/png");
+                    const downloadLink = document.createElement('a');
+                    downloadLink.download = filename;
+                    downloadLink.href = imageURL;
+                    document.body.appendChild(downloadLink);
+                    downloadLink.click();
+                    document.body.removeChild(downloadLink);
+                    
+                    showToast(`${filename} 저장을 완료했습니다!`);
+                }).catch(error => {
+                    element.classList.remove('ring-4', 'ring-brand-500/50');
+                    console.error("DOM Capture Engine Error:", error);
+                    showToast("이미지 캡처 처리 도중 오류가 발생했습니다.");
+                });
+            }, 300);
+        }
+
+        // 1. Chart - Birth Rate Trend Line Chart
+        const ctxTrend = document.getElementById('birthRateTrendChart').getContext('2d');
+        const birthRateTrendChart = new Chart(ctxTrend, {
+            type: 'line',
+            data: {
+                labels: ['2020년', '2021년', '2022년', '2023년', '2024년(잠정)', '2025년(예측)'],
+                datasets: [{
+                    label: '전국 합계출산율 (명)',
+                    data: [0.84, 0.81, 0.78, 0.72, 0.75, 0.80],
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: '#3b82f6',
+                    pointRadius: 6,
+                    pointHoverRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        min: 0.5,
+                        max: 1.0,
+                        grid: {
+                            color: '#1e293b'
+                        },
+                        ticks: {
+                            color: '#94a3b8'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            color: '#94a3b8'
+                        }
+                    }
+                }
+            }
+        });
+
+        // 2. Chart - Corporate Distribution Donut Chart
+        const ctxCorp = document.getElementById('corporateDistributionChart').getContext('2d');
+        const corporateDistributionChart = new Chart(ctxCorp, {
+            type: 'doughnut',
+            data: {
+                labels: ['수도권 (서울/경기/인천)', '대구/경북', '기타 비수도권'],
+                datasets: [{
+                    data: [77, 8.5, 14.5],
+                    backgroundColor: ['#2563eb', '#fbbf24', '#10b981'],
+                    hoverOffset: 6,
+                    borderWidth: 2,
+                    borderColor: '#0f172a'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                cutout: '70%'
+            }
+        });
+
+        // 3. Haenam Leakage Simulator Interactive Script
+        const infantGrid = document.getElementById('infantGrid');
+        
+        function renderInfants(year) {
+            infantGrid.innerHTML = '';
+            const leakRate = year === 0 ? 0 : 46; 
+            
+            for (let i = 1; i <= 60; i++) {
+                const isLeaked = i <= leakRate;
+                const iconColor = isLeaked ? 'text-slate-600 opacity-40' : 'text-brand-400';
+                
+                const childSVG = `
+                    <div class="relative group cursor-pointer transition-transform hover:scale-125 duration-300">
+                        <svg class="w-7 h-7 ${iconColor}" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 22 2 12 2ZM12 6C13.66 6 15 7.34 15 9C15 10.66 13.66 12 12 12C10.34 12 9 10.66 9 9C9 7.34 10.34 6 12 6ZM12 18C9.58 18 7.48 16.5 6.51 14.35C6.46 14.23 6.55 14.11 6.68 14.11H17.32C17.45 14.11 17.54 14.23 17.49 14.35C16.52 16.5 14.42 18 12 18Z"/>
+                        </svg>
+                        <span class="absolute bottom-full left-1/2 transform -translate-x-1/2 bg-slate-800 text-[9px] text-white rounded px-1.5 py-0.5 opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-20">
+                            ${isLeaked ? '유출(도시 이탈)' : '지방 잔류'}
+                        </span>
+                    </div>
+                `;
+                infantGrid.innerHTML += childSVG;
+            }
+        }
+
+        function setHaenamYear(year) {
+            const btn0 = document.getElementById('btnYear0');
+            const btn6 = document.getElementById('btnYear6');
+            const counter = document.getElementById('currentAchildCount');
+            const diff = document.getElementById('childCountDiff');
+            const legendColor = document.getElementById('migratedLegendColor');
+            const title = document.getElementById('simulatorTitle');
+            const exp = document.getElementById('haenamExp');
+            
+            if (year === 0) {
+                btn0.classList.add('bg-brand-600', 'text-white');
+                btn0.classList.remove('bg-slate-800', 'text-slate-400');
+                btn6.classList.add('bg-slate-800', 'text-slate-400');
+                btn6.classList.remove('bg-brand-600', 'text-white');
+                
+                counter.innerText = '797명';
+                diff.innerText = '잔류률 100%';
+                diff.className = 'text-xs font-semibold text-emerald-400';
+                legendColor.className = 'w-3 h-3 rounded-full bg-slate-800 block';
+                title.innerText = '출생 당시 (0세, 2013년) 분포 상태';
+                exp.innerText = '지자체 최초 파격 양육비 제도로 합계출산율은 대폭 수직 상승했으나, 아동 성장에 필수적인 의료, 영유아 인프라가 턱없이 부족하여 부모들이 장려금을 지급 받은 직후 주거지 이전 채비를 차립니다.';
+                renderInfants(0);
+            } else {
+                btn6.classList.add('bg-brand-600', 'text-white');
+                btn6.classList.remove('bg-slate-800', 'text-slate-400');
+                btn0.classList.add('bg-slate-800', 'text-slate-400');
+                btn0.classList.remove('bg-brand-600', 'text-white');
+                
+                counter.innerText = '426명';
+                diff.innerText = '-46.5% 유출';
+                diff.className = 'text-xs font-semibold text-danger-500';
+                legendColor.className = 'w-3 h-3 rounded-full bg-slate-600 block';
+                title.innerText = '초등 학령 진입기 (6세, 2019년) 분포 상태';
+                exp.innerText = '감사원 인구 추계 실태 결과, 6년 만에 거주 아동이 반토막 났습니다. 분산적 지급의 맹점을 노리고 주소지만 기재한 임산부들이 소아과 부재와 보육 한계를 견디지 못하고 이탈한 결과입니다.';
+                renderInfants(6);
+            }
+        }
+
+        // Init baby render
+        renderInfants(0);
+
+
+        // 4. Policy Proposals Simulator
+        function simulatePolicy() {
+            const p1 = document.getElementById('policy1').checked;
+            const p2 = document.getElementById('policy2').checked;
+            const p3 = document.getElementById('policy3').checked;
+
+            // Base values
+            let birthRate = 0.80;
+            let balance = 20;
+            let diagnosis = "";
+
+            // Calculate impact
+            if (p1) {
+                birthRate += 0.15;
+                balance += 20;
+            }
+            if (p2) {
+                birthRate += 0.18;
+                balance += 45;
+            }
+            if (p3) {
+                birthRate += 0.22;
+                balance += 15;
+            }
+
+            // Cap birthrate and balance
+            birthRate = Math.min(birthRate, 1.80);
+            balance = Math.min(balance, 100);
+
+            // Update UI elements with animation
+            document.getElementById('simulatedBirthRate').innerText = birthRate.toFixed(2) + '명';
+            document.getElementById('simulatedBalance').innerText = balance + '%';
+
+            // Circular progress calculation
+            const radius = 54;
+            const circumference = 2 * Math.PI * radius; // ~339.29
+
+            // Stroke update
+            const birthPercent = (birthRate - 0.50) / 1.30; // mapping 0.5 to 1.80
+            const birthOffset = circumference - (Math.max(0, Math.min(birthPercent, 1)) * circumference);
+            document.getElementById('birthProgressCircle').style.strokeDashoffset = birthOffset;
+
+            // Balance offset
+            const balanceOffset = circumference - ((balance / 100) * circumference);
+            document.getElementById('balanceProgressCircle').style.strokeDashoffset = balanceOffset;
+
+            // Generate qualitative text dynamically
+            if (p1 && p2 && p3) {
+                document.getElementById('simBirthComment').innerText = "안정적 정주율 진입 (1.30 상회)";
+                document.getElementById('simBirthComment').className = "text-[10px] text-emerald-400 block font-semibold";
+                document.getElementById('simBalanceComment').innerText = "균형국가 표준 충족";
+                document.getElementById('simBalanceComment').className = "text-[10px] text-emerald-400 block font-semibold";
+                diagnosis = "대단히 훌륭합니다. 현금 사업 통폐합 기금(보육 인프라)이 메가시티로 이전된 대기업 일자리 생태계와 융합되었습니다. 여기에 강제적 아빠 휴가('라떼파파')가 결합하면서 여성의 기회비용과 청년 경쟁 압박을 동시에 낮추는 최선의 미래가 구축됩니다.";
+            } else if (p1 || p2 || p3) {
+                document.getElementById('simBirthComment').innerText = "구조적 개선 기미 관측";
+                document.getElementById('simBirthComment').className = "text-[10px] text-amber-400 block font-semibold";
+                document.getElementById('simBalanceComment').innerText = "인구 유출 제어 가동";
+                document.getElementById('simBalanceComment').className = "text-[10px] text-amber-400 block font-semibold";
+                diagnosis = "정책 기구의 일부가 작동하기 시작했습니다. 하지만 일자리만 있거나(메가시티), 혹은 보육 인프라(기금)만 단독으로 작동할 경우 '반쪽짜리 정주'에 머물 가능성이 존재합니다. 모든 연계망을 완성하십시오.";
+            } else {
+                document.getElementById('simBirthComment').innerText = "기존 현상 유지 상태";
+                document.getElementById('simBirthComment').className = "text-[10px] text-red-400 block font-semibold";
+                document.getElementById('simBalanceComment').innerText = "인구 유출 가속 중";
+                document.getElementById('simBalanceComment').className = "text-[10px] text-red-400 block font-semibold";
+                diagnosis = "정책 적용이 미비합니다. 세부 카드의 전원 스위치를 활성화하여 장단기 복합 정책 기구를 완성해 보십시오. 보편적 돌봄 인프라와 양질의 일자리가 유기적으로 연결되면, 청년들이 마음 놓고 지방 메가시티에 정주하는 생태계가 형성됩니다.";
+            }
+
+            document.getElementById('policyOutcomeDiagnosis').innerText = diagnosis;
+        }
+
+        // Run baseline setup once
+        simulatePolicy();
+    </script>
+</body>
+</html>
